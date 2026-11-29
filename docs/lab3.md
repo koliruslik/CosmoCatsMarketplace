@@ -6,10 +6,12 @@
 
 ```shell
 docker compose up -d --wait
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=no-auth ./mvnw spring-boot:run
 ```
 
-У Windows використовуйте `mvnw.cmd`. Змінні `DB_URL`, `DB_USER`, `DB_PASSWORD`
+Після додавання №4 приклад вище явно вмикає локальний `no-auth`. Для захищеного
+запуску див. [лабораторну №4](lab4.md). У Windows встановіть
+`$env:SPRING_PROFILES_ACTIVE="no-auth"` і використовуйте `mvnw.cmd`. Змінні `DB_URL`, `DB_USER`, `DB_PASSWORD`
 перевизначають локальні налаштування. `docker compose down` зупиняє БД,
 зберігаючи дані в іменованому томі. Liquibase застосовує міграції під час
 запуску, Hibernate лише перевіряє відповідність схеми (`ddl-auto=validate`).

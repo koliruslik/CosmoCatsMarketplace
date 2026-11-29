@@ -9,6 +9,7 @@ import com.team.cosmocats.repository.CategoryRepository;
 import com.team.cosmocats.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -45,6 +46,7 @@ public class ProductService {
     }
     
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public ProductResponse createProduct(CreateProductRequest request) {
         var category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new CategoryNotFoundException(request.categoryId()));
@@ -59,6 +61,7 @@ public class ProductService {
     }
     
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public ProductResponse updateProduct(Long id, UpdateProductRequest request) {
         var product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
@@ -75,6 +78,7 @@ public class ProductService {
     }
     
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public void deleteProduct(Long id) {
         productRepository.deleteById(id);
     }

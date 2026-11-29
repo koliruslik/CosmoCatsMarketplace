@@ -32,6 +32,8 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
+      - name: Verify local JWT generator
+        run: java scripts/DevJwt.java
       - name: Verify
         run: sh ./mvnw --batch-mode --no-transfer-progress clean verify
       - name: Upload test and coverage reports

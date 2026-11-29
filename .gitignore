@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Generated local security demonstration credentials ###
+.local-security/

@@ -7,6 +7,7 @@ import com.team.cosmocats.persistence.CategoryJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
@@ -25,11 +26,13 @@ public class CategoryService {
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public CategoryResponse create(String name) {
         return response(repository.save(new Category(name)));
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public CategoryResponse update(Long id, String name) {
         var category = require(id);
         category.setName(name);
@@ -37,6 +40,7 @@ public class CategoryService {
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public void delete(Long id) {
         repository.deleteById(id);
     }
