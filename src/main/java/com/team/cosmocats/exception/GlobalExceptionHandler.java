@@ -1,5 +1,6 @@
 package com.team.cosmocats.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -16,7 +17,22 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleMissingResource(ResourceNotFoundException exception) {
+        return createProblem(HttpStatus.NOT_FOUND, "Resource not found", exception.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataConflict(DataIntegrityViolationException exception) {
+        return createProblem(HttpStatus.CONFLICT, "Data conflict", "A unique value or referenced resource conflicts with this operation");
+    }
+
+    @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
+    public ProblemDetail handleInvalidState(RuntimeException exception) {
+        return createProblem(HttpStatus.CONFLICT, "Invalid operation", exception.getMessage());
+    }
+
     @ExceptionHandler(ProductNotFoundException.class)
     public ProblemDetail handleProductNotFound(ProductNotFoundException e) {
         return createProblem(
