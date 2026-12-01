@@ -11,16 +11,34 @@ Spring Boot REST API for a PostgreSQL-backed product catalog, categories, and or
 ## Run
 
 ```shell
-docker compose up -d --wait
+java scripts/DevJwt.java
+docker compose --profile security up -d --wait
+export MARKETPLACE_API_KEY="$(cat .local-security/api-key.txt)"
 ./mvnw spring-boot:run
 ```
 
-On Windows, use `mvnw.cmd` instead of `./mvnw`.
+In PowerShell:
+
+```powershell
+java scripts/DevJwt.java
+docker compose --profile security up -d --wait
+$env:MARKETPLACE_API_KEY = Get-Content .local-security/api-key.txt
+.\mvnw.cmd spring-boot:run
+```
+
+Use JDK 17+ on `PATH` and in `JAVA_HOME`.
+The generator creates local demonstration credentials and a JWT valid for 15 minutes;
+rerun it to refresh the token. Only the public JWK is mounted into WireMock.
+See [Lab 4 security and HTTP examples](docs/lab4.md) for authenticated requests,
+external provider settings, and the explicit local `no-auth` profile.
 
 The APIs are available at `/api/v1/products`, `/api/v1/categories`, and `/api/v1/orders`.
 Database setup, schema, HTTP examples, and Lab 3 requirements are documented in [docs/lab3.md](docs/lab3.md).
 The default local database credentials are `cosmocats` / `cosmocats`; override `DB_URL`, `DB_USER`, and `DB_PASSWORD` as needed.
- The OpenAPI contract is in
+
+Every API request requires both `Authorization: Bearer <JWT>` and `X-API-Key`
+in the default profile. GET requires `marketplace:read`; POST, PUT, and DELETE
+require `marketplace:write`. The OpenAPI product contract is in
 `src/main/resources/api-specs/consumer-api-spec.yaml`.
 
 ## Tests and coverage
@@ -33,6 +51,9 @@ Tests follow the Maven layout in `src/test/java`, mirroring the application
 packages in `src/main/java`:
 
 - Service unit tests use JUnit Jupiter, Mockito, and AssertJ without starting Spring.
+- Security tests cover missing/incorrect API keys, mock users/JWTs, real RS256
+  signatures through an HTTP JWKS endpoint, issuer/audience/expiry validation,
+  scope-based access, and direct service method authorization.
 - MVC tests use `@WebMvcTest`, `MockMvc`, and `@MockitoBean` to verify HTTP responses,
   request validation, pagination boundaries, and error responses.
 - Repository, mapper, cart, product, and order tests exercise their real implementations.

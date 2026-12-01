@@ -10,6 +10,8 @@ import com.team.cosmocats.model.Category;
 import com.team.cosmocats.mapper.ProductMapperImpl;
 import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.ActiveProfiles;
+import com.team.cosmocats.security.NoAuthSecurityConfiguration;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -42,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Import(ProductMapperImpl.class)
+@ActiveProfiles("no-auth")
+@Import({ProductMapperImpl.class, NoAuthSecurityConfiguration.class})
 @WebMvcTest(ProductController.class)
 class ProductControllerTest {
     @Autowired

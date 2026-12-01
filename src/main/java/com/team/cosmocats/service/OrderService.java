@@ -8,6 +8,7 @@ import com.team.cosmocats.persistence.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
@@ -27,6 +28,7 @@ public class OrderService {
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public Order create(OrderRequest request) {
         var items = request.items().stream().map(item -> {
             var product = products.findById(item.productId())
@@ -37,6 +39,7 @@ public class OrderService {
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public Order updateStatus(Long id, OrderStatus status) {
         var entity = require(id);
         entity.setStatus(status);
@@ -44,6 +47,7 @@ public class OrderService {
     }
 
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_marketplace:write')")
     public void delete(Long id) {
         repository.deleteById(id);
     }

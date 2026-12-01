@@ -14,5 +14,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  jwks:
+    image: wiremock/wiremock:3.13.2
+    profiles: [security]
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - type: bind
+        source: ./.local-security/jwks.json
+        target: /home/wiremock/__files/jwks.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./dev/wiremock/mappings:/home/wiremock/mappings:ro
 volumes:
   postgres-data:
