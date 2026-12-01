@@ -1,13 +1,11 @@
 package com.team.cosmocats.repository;
 
 import com.team.cosmocats.model.Product;
-import org.springframework.stereotype.Repository;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-@Repository
 public class InMemoryProductRepository implements ProductRepository {
     private final Map<Long, Product> products = new ConcurrentHashMap<>();
     private final AtomicLong nextId = new AtomicLong(1);

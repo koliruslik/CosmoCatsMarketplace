@@ -1,16 +1,29 @@
 package com.team.cosmocats.model;
 
+import jakarta.persistence.*;
 import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.util.Objects;
 
 @Getter
+@Entity
+@Table(name = "product")
 public class Product {
-    private final Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "product_ids")
+    @SequenceGenerator(name = "product_ids", sequenceName = "product_seq", allocationSize = 1)
+    private Long id;
+    @Column(name = "product_name", nullable = false)
     private String name;
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal price;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    protected Product() {
+    }
 
     public Product(String name, BigDecimal price, Category category) {
         this(null, name, price, category);

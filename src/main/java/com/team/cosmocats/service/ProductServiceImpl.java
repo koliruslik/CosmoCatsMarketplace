@@ -9,8 +9,10 @@ import com.team.cosmocats.repository.CategoryRepository;
 import com.team.cosmocats.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
@@ -31,6 +33,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public Product createProduct(ProductDraft draft) {
         var category = categoryRepository.findById(draft.categoryId())
                 .orElseThrow(() -> new CategoryNotFoundException(draft.categoryId()));
@@ -38,6 +41,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public Product updateProduct(Long id, ProductDraft draft) {
         getProductById(id);
         var category = categoryRepository.findById(draft.categoryId())
@@ -47,6 +51,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public void deleteProduct(Long id) {
         productRepository.deleteById(id);
     }
