@@ -12,7 +12,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/orders")
+@RequestMapping("/api/v1/orders")
 @RequiredArgsConstructor
 public class OrderController {
     private final OrderService service;
@@ -29,7 +29,7 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<Order> create(@RequestBody @Valid OrderRequest request) {
         var result = service.create(request);
-        return ResponseEntity.created(URI.create("/api/orders/" + result.getId())).body(result);
+        return ResponseEntity.created(URI.create("/api/v1/orders/" + result.getId())).body(result);
     }
 
     @PutMapping("/{id}")

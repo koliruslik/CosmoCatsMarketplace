@@ -8,6 +8,9 @@ import com.nimbusds.jwt.*;
 import com.sun.net.httpserver.HttpServer;
 import com.team.cosmocats.PostgresTestSupport;
 import com.team.cosmocats.service.CategoryService;
+import com.team.cosmocats.service.ProductService;
+import com.team.cosmocats.model.ProductDraft;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +63,7 @@ class JwtIntegrationTest extends PostgresTestSupport {
 
     @Autowired MockMvc mvc;
     @Autowired CategoryService categories;
+    @Autowired ProductService products;
 
     private String token(RSAKey key, String issuer, String audience, Instant expires, String scope) throws Exception {
         var claims = new JWTClaimsSet.Builder().subject("space-cat").issuer(issuer).audience(audience)
@@ -73,14 +77,14 @@ class JwtIntegrationTest extends PostgresTestSupport {
     @Test
     void acceptsCorrectlySignedJwtAndEnforcesScopes() throws Exception {
         String readToken = token(KEY, ISSUER, "cosmocats-marketplace", Instant.now().plusSeconds(300), "marketplace:read");
-        mvc.perform(get("/api/categories").header("X-API-Key", "integration-key")
+        mvc.perform(get("/api/v1/categories").header("X-API-Key", "integration-key")
                         .header("Authorization", "Bearer " + readToken)).andExpect(status().isOk());
-        mvc.perform(post("/api/categories").header("X-API-Key", "integration-key")
+        mvc.perform(post("/api/v1/categories").header("X-API-Key", "integration-key")
                         .header("Authorization", "Bearer " + readToken)
                         .contentType("application/json").content("{\"name\":\"Forbidden category\"}"))
                 .andExpect(status().isForbidden());
         String writeToken = token(KEY, ISSUER, "cosmocats-marketplace", Instant.now().plusSeconds(300), "marketplace:write");
-        var created = mvc.perform(post("/api/categories").header("X-API-Key", "integration-key")
+        var created = mvc.perform(post("/api/v1/categories").header("X-API-Key", "integration-key")
                         .header("Authorization", "Bearer " + writeToken)
                         .contentType("application/json").content("{\"name\":\"Secured category\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse();
@@ -100,7 +104,7 @@ class JwtIntegrationTest extends PostgresTestSupport {
                 "malformed-token"
         };
         for (String invalid : invalidTokens) {
-            mvc.perform(get("/api/categories").header("X-API-Key", "integration-key")
+            mvc.perform(get("/api/v1/categories").header("X-API-Key", "integration-key")
                             .header("Authorization", "Bearer " + invalid)).andExpect(status().isUnauthorized());
         }
     }
@@ -109,12 +113,23 @@ class JwtIntegrationTest extends PostgresTestSupport {
     @WithMockUser(authorities = "SCOPE_marketplace:read")
     void methodSecurityRejectsDirectServiceWrites() {
         assertThatThrownBy(() -> categories.create("Direct forbidden write")).isInstanceOf(AccessDeniedException.class);
+        var draft = new ProductDraft("Direct forbidden product", BigDecimal.ONE, 1L);
+        assertThatThrownBy(() -> products.createProduct(draft)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> products.updateProduct(1L, draft)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> products.deleteProduct(1L)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     @WithMockUser(authorities = "SCOPE_marketplace:write")
     void methodSecurityAllowsDirectServiceWrites() {
         var category = categories.create("Direct secured write");
-        categories.delete(category.id());
+        var product = products.createProduct(new ProductDraft("Direct secured product", BigDecimal.ONE, category.id()));
+        try {
+            var updated = products.updateProduct(product.getId(), new ProductDraft("Secured update", BigDecimal.TEN, category.id()));
+            assertThat(updated.getName()).isEqualTo("Secured update");
+        } finally {
+            products.deleteProduct(product.getId());
+            categories.delete(category.id());
+        }
     }
 }

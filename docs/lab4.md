@@ -26,8 +26,8 @@ $headers = @{
     'X-API-Key' = Get-Content .local-security/api-key.txt
     Authorization = 'Bearer ' + (Get-Content .local-security/token.txt)
 }
-Invoke-RestMethod http://localhost:8080/api/categories -Headers $headers
-Invoke-RestMethod http://localhost:8080/api/products -Headers $headers
+Invoke-RestMethod http://localhost:8080/api/v1/categories -Headers $headers
+Invoke-RestMethod http://localhost:8080/api/v1/products -Headers $headers
 ```
 
 За потреби створіть товар чи замовлення за прикладами №3, додавши обидва

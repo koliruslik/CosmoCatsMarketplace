@@ -32,7 +32,7 @@ rerun it to refresh the token. Only the public JWK is mounted into WireMock.
 See [Lab 4 security and HTTP examples](docs/lab4.md) for authenticated requests,
 external provider settings, and the explicit local `no-auth` profile.
 
-The APIs are available at `/api/products`, `/api/categories`, and `/api/orders`.
+The APIs are available at `/api/v1/products`, `/api/v1/categories`, and `/api/v1/orders`.
 Database setup, schema, HTTP examples, and Lab 3 requirements are documented in [docs/lab3.md](docs/lab3.md).
 The default local database credentials are `cosmocats` / `cosmocats`; override `DB_URL`, `DB_USER`, and `DB_PASSWORD` as needed.
 

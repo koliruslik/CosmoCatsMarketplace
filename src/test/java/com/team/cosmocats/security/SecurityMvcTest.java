@@ -1,7 +1,8 @@
 package com.team.cosmocats.security;
 
 import com.team.cosmocats.controller.ProductController;
-import com.team.cosmocats.dto.*;
+import com.team.cosmocats.model.*;
+import com.team.cosmocats.mapper.ProductMapperImpl;
 import com.team.cosmocats.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = ProductController.class, properties = "marketplace.security.api-key=test-api-key")
-@Import(SecurityConfiguration.class)
+@Import({SecurityConfiguration.class, ProductMapperImpl.class})
 class SecurityMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean ProductService service;
@@ -32,7 +33,7 @@ class SecurityMvcTest {
 
     @Test
     void rejectsMissingApiKeyEvenWithJwt() throws Exception {
-        mvc.perform(get("/api/products").with(jwt())).andExpect(status().isUnauthorized())
+        mvc.perform(get("/api/v1/products").with(jwt())).andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                 .andExpect(header().string("WWW-Authenticate", "ApiKey realm=\"marketplace\""));
         verifyNoInteractions(service);
@@ -41,25 +42,25 @@ class SecurityMvcTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "wrong-key"})
     void rejectsInvalidApiKeys(String key) throws Exception {
-        mvc.perform(get("/api/products").header("X-API-Key", key).with(jwt()))
+        mvc.perform(get("/api/v1/products").header("X-API-Key", key).with(jwt()))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
 
     @Test
     void requiresBearerAuthenticationAfterApiKey() throws Exception {
-        mvc.perform(get("/api/products").header("X-API-Key", "test-api-key"))
+        mvc.perform(get("/api/v1/products").header("X-API-Key", "test-api-key"))
                 .andExpect(status().isUnauthorized()).andExpect(header().string("WWW-Authenticate", org.hamcrest.Matchers.startsWith("Bearer")));
         verifyNoInteractions(service);
     }
 
     @Test
     void readScopeCanReadButCannotWrite() throws Exception {
-        when(service.getProducts(0, 20)).thenReturn(new ProductPageResponse(List.of(), 0, 20, 0, 0));
-        mvc.perform(get("/api/products").header("X-API-Key", "test-api-key")
+        when(service.getProducts(0, 20)).thenReturn(new ProductPage(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/products").header("X-API-Key", "test-api-key")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_marketplace:read"))))
                 .andExpect(status().isOk()).andExpect(header().doesNotExist("Set-Cookie"));
-        mvc.perform(post("/api/products").header("X-API-Key", "test-api-key")
+        mvc.perform(post("/api/v1/products").header("X-API-Key", "test-api-key")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_marketplace:read")))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Food\",\"price\":2,\"categoryId\":1}"))
                 .andExpect(status().isForbidden());
@@ -68,8 +69,8 @@ class SecurityMvcTest {
 
     @Test
     void writeScopeCanWriteWithoutCsrfToken() throws Exception {
-        when(service.createProduct(any())).thenReturn(new ProductResponse(1L, "Food", BigDecimal.valueOf(2), new CategoryResponse(1L, "Food")));
-        mvc.perform(post("/api/products").header("X-API-Key", "test-api-key")
+        when(service.createProduct(any())).thenReturn(new Product(1L, "Food", BigDecimal.valueOf(2), new Category(1L, "Food")));
+        mvc.perform(post("/api/v1/products").header("X-API-Key", "test-api-key")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_marketplace:write")))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Food\",\"price\":2,\"categoryId\":1}"))
                 .andExpect(status().isCreated());
@@ -78,7 +79,7 @@ class SecurityMvcTest {
     @ParameterizedTest
     @ValueSource(strings = {"PUT", "DELETE"})
     void deniesWritesWithoutWriteScope(String method) throws Exception {
-        mvc.perform(request(org.springframework.http.HttpMethod.valueOf(method), "/api/products/1")
+        mvc.perform(request(org.springframework.http.HttpMethod.valueOf(method), "/api/v1/products/1")
                         .header("X-API-Key", "test-api-key")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_marketplace:read")))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Food\",\"price\":2,\"categoryId\":1}"))
@@ -89,8 +90,8 @@ class SecurityMvcTest {
     @Test
     @WithMockUser(authorities = "SCOPE_marketplace:read")
     void supportsMockUserAndDeniesUnmappedPaths() throws Exception {
-        when(service.getProducts(0, 20)).thenReturn(new ProductPageResponse(List.of(), 0, 20, 0, 0));
-        mvc.perform(get("/api/products").header("X-API-Key", "test-api-key")).andExpect(status().isOk());
+        when(service.getProducts(0, 20)).thenReturn(new ProductPage(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/products").header("X-API-Key", "test-api-key")).andExpect(status().isOk());
         mvc.perform(get("/internal").header("X-API-Key", "test-api-key")).andExpect(status().isForbidden());
     }
 }

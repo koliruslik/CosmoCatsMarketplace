@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaProductRepository.class, JpaCategoryRepository.class, ProductService.class,
+@Import({JpaProductRepository.class, JpaCategoryRepository.class, ProductServiceImpl.class,
         ProductMapperImpl.class, CategoryService.class, OrderService.class})
 class DatabaseIntegrationTest extends PostgresTestSupport {
     @Autowired CategoryService categories;
@@ -33,17 +33,19 @@ class DatabaseIntegrationTest extends PostgresTestSupport {
         var category = categories.create("Orbital equipment");
         assertThat(categories.list()).extracting(CategoryResponse::id).contains(category.id());
         assertThat(categories.update(category.id(), "Updated equipment").name()).isEqualTo("Updated equipment");
-        var product = products.createProduct(new CreateProductRequest("Jetpack", new BigDecimal("10.25"), category.id()));
-        var order = orders.create(new OrderRequest(List.of(new OrderRequest.Item(product.id(), 2))));
+        var product = products.createProduct(new ProductDraft("Jetpack", new BigDecimal("10.25"), category.id()));
+        var order = orders.create(new OrderRequest(List.of(new OrderRequest.Item(product.getId(), 2))));
         entityManager.flush();
         entityManager.clear();
         assertThat(categories.get(category.id()).name()).isEqualTo("Updated equipment");
         assertThat(products.getProducts(0, 10).content()).hasSize(1);
         assertThat(products.getProducts(Integer.MAX_VALUE, 100).content()).isEmpty();
         assertThat(orders.get(order.getId()).getTotalPrice()).isEqualByComparingTo("20.50");
-        products.updateProduct(product.id(), new UpdateProductRequest("New jetpack", new BigDecimal("99.00"), category.id()));
+        products.updateProduct(product.getId(), new ProductDraft("New jetpack", new BigDecimal("99.00"), category.id()));
         entityManager.flush();
         entityManager.clear();
+        assertThat(products.getProductById(product.getId()).getName()).isEqualTo("New jetpack");
+        assertThat(products.getProductById(product.getId()).getPrice()).isEqualByComparingTo("99.00");
         assertThat(orders.get(order.getId()).getItems().get(0).getProductName()).isEqualTo("Jetpack");
         assertThat(orders.list()).hasSize(1);
         assertThat(orders.updateStatus(order.getId(), OrderStatus.PAID).getStatus()).isEqualTo(OrderStatus.PAID);
@@ -53,20 +55,39 @@ class DatabaseIntegrationTest extends PostgresTestSupport {
         assertThatThrownBy(() -> orders.updateStatus(order.getId(), OrderStatus.CANCELLED)).isInstanceOf(IllegalStateException.class);
         orders.delete(order.getId());
         entityManager.flush();
-        products.deleteProduct(product.id());
+        products.deleteProduct(product.getId());
         entityManager.flush();
         categories.delete(category.id());
         entityManager.flush();
         entityManager.clear();
         assertThat(orders.list()).isEmpty();
-        assertThat(productRepository.findById(product.id())).isEmpty();
+        assertThat(productRepository.findById(product.getId())).isEmpty();
         assertThat(categoryRepository.findById(category.id())).isEmpty();
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void mapsProductsAfterServiceTransactionsClose() {
+        var product = products.createProduct(new ProductDraft("Detached food", BigDecimal.ONE, 1L));
+        var mapper = new ProductMapperImpl();
+        try {
+            assertThat(mapper.toResponse(products.getProductById(product.getId())).category().name()).isNotBlank();
+            assertThat(mapper.toResponse(products.getProducts(0, 100)).content())
+                    .anySatisfy(response -> {
+                        assertThat(response.id()).isEqualTo(product.getId());
+                        assertThat(response.category().name()).isNotBlank();
+                    });
+            var updated = products.updateProduct(product.getId(), new ProductDraft("Detached update", BigDecimal.TEN, 1L));
+            assertThat(mapper.toResponse(updated).category().name()).isNotBlank();
+        } finally {
+            products.deleteProduct(product.getId());
+        }
+    }
+
+    @Test
     void cancelsCreatedOrderAndRejectsResetAndMissingResources() {
-        var product = products.createProduct(new CreateProductRequest("Moon food", BigDecimal.ONE, 1L));
-        var order = orders.create(new OrderRequest(List.of(new OrderRequest.Item(product.id(), 1))));
+        var product = products.createProduct(new ProductDraft("Moon food", BigDecimal.ONE, 1L));
+        var order = orders.create(new OrderRequest(List.of(new OrderRequest.Item(product.getId(), 1))));
         assertThat(orders.updateStatus(order.getId(), OrderStatus.CANCELLED).getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThatThrownBy(() -> orders.updateStatus(order.getId(), OrderStatus.CREATED)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> orders.get(-1L)).isInstanceOf(ResourceNotFoundException.class);
@@ -85,15 +106,15 @@ class DatabaseIntegrationTest extends PostgresTestSupport {
 
     @Test
     void databaseRejectsDuplicateProductNamesWithinCategory() {
-        products.createProduct(new CreateProductRequest("Unique food", BigDecimal.ONE, 1L));
+        products.createProduct(new ProductDraft("Unique food", BigDecimal.ONE, 1L));
         entityManager.flush();
-        assertThatThrownBy(() -> { products.createProduct(new CreateProductRequest("Unique food", BigDecimal.TEN, 1L)); entityManager.flush(); })
+        assertThatThrownBy(() -> { products.createProduct(new ProductDraft("Unique food", BigDecimal.TEN, 1L)); entityManager.flush(); })
                 .isInstanceOf(jakarta.persistence.PersistenceException.class);
     }
 
     @Test
     void databaseRejectsDeletingReferencedCategory() {
-        products.createProduct(new CreateProductRequest("Referenced food", BigDecimal.ONE, 1L));
+        products.createProduct(new ProductDraft("Referenced food", BigDecimal.ONE, 1L));
         entityManager.flush();
         entityManager.clear();
         assertThatThrownBy(() -> { categories.delete(1L); entityManager.flush(); })
