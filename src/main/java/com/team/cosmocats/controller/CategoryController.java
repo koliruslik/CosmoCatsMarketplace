@@ -11,7 +11,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/categories")
+@RequestMapping("/api/v1/categories")
 @RequiredArgsConstructor
 public class CategoryController {
     private final CategoryService service;
@@ -28,7 +28,7 @@ public class CategoryController {
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@RequestBody @Valid CategoryRequest request) {
         var result = service.create(request.name());
-        return ResponseEntity.created(URI.create("/api/categories/" + result.id())).body(result);
+        return ResponseEntity.created(URI.create("/api/v1/categories/" + result.id())).body(result);
     }
 
     @PutMapping("/{id}")

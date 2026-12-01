@@ -65,15 +65,15 @@ erDiagram
 
 ## CRUD
 
-Товари: попередній контракт `/api/products` збережено. Категорії:
-`GET/POST /api/categories`, `GET/PUT/DELETE /api/categories/{id}`.
-Замовлення: `GET/POST /api/orders`, `GET/PUT/DELETE /api/orders/{id}`.
+Товари: попередній контракт `/api/v1/products` збережено. Категорії:
+`GET/POST /api/v1/categories`, `GET/PUT/DELETE /api/v1/categories/{id}`.
+Замовлення: `GET/POST /api/v1/orders`, `GET/PUT/DELETE /api/v1/orders/{id}`.
 
 ```shell
-curl -X POST http://localhost:8080/api/categories -H "Content-Type: application/json" -d '{"name":"Equipment"}'
-curl -X POST http://localhost:8080/api/products -H "Content-Type: application/json" -d '{"name":"Helmet","price":5.25,"categoryId":1}'
-curl -X POST http://localhost:8080/api/orders -H "Content-Type: application/json" -d '{"items":[{"productId":1,"quantity":2}]}'
-curl -X PUT http://localhost:8080/api/orders/1 -H "Content-Type: application/json" -d '{"status":"PAID"}'
+curl -X POST http://localhost:8080/api/v1/categories -H "Content-Type: application/json" -d '{"name":"Equipment"}'
+curl -X POST http://localhost:8080/api/v1/products -H "Content-Type: application/json" -d '{"name":"Helmet","price":5.25,"categoryId":1}'
+curl -X POST http://localhost:8080/api/v1/orders -H "Content-Type: application/json" -d '{"items":[{"productId":1,"quantity":2}]}'
+curl -X PUT http://localhost:8080/api/v1/orders/1 -H "Content-Type: application/json" -d '{"status":"PAID"}'
 ```
 
 У прикладах підставте ID із відповідей. Статус змінюється лише з `CREATED`
