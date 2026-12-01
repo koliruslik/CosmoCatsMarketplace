@@ -15,7 +15,7 @@ Spring Boot REST API for an in-memory product catalog.
 
 On Windows, use `mvnw.cmd` instead of `./mvnw`.
 
-The product API is available at `/api/products`. The OpenAPI contract is in
+The product API is available at `/api/v1/products`. The OpenAPI contract is in
 `src/main/resources/api-specs/consumer-api-spec.yaml`.
 
 ## Tests and coverage

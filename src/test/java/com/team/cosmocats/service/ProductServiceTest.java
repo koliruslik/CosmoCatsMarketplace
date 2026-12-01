@@ -1,12 +1,8 @@
 package com.team.cosmocats.service;
 
-import com.team.cosmocats.dto.CategoryResponse;
-import com.team.cosmocats.dto.CreateProductRequest;
-import com.team.cosmocats.dto.ProductResponse;
-import com.team.cosmocats.dto.UpdateProductRequest;
 import com.team.cosmocats.exception.CategoryNotFoundException;
 import com.team.cosmocats.exception.ProductNotFoundException;
-import com.team.cosmocats.mapper.ProductMapper;
+import com.team.cosmocats.model.ProductDraft;
 import com.team.cosmocats.model.Category;
 import com.team.cosmocats.model.Product;
 import com.team.cosmocats.repository.CategoryRepository;
@@ -38,22 +34,16 @@ class ProductServiceTest {
     private ProductRepository productRepository;
     @Mock
     private CategoryRepository categoryRepository;
-    @Mock
-    private ProductMapper productMapper;
     @InjectMocks
-    private ProductService productService;
+    private ProductServiceImpl productService;
 
     private final Category category = new Category(1L, "Food");
     private final Product product = new Product(7L, "Cosmic tuna", new BigDecimal("12.50"), category);
-    private final ProductResponse response = new ProductResponse(
-            7L, "Cosmic tuna", new BigDecimal("12.50"), new CategoryResponse(1L, "Food"));
-
     @Test
     void returnsProductById() {
         when(productRepository.findById(7L)).thenReturn(Optional.of(product));
-        when(productMapper.toResponse(product)).thenReturn(response);
 
-        assertThat(productService.getProductById(7L)).isEqualTo(response);
+        assertThat(productService.getProductById(7L)).isSameAs(product);
     }
 
     @Test
@@ -63,7 +53,6 @@ class ProductServiceTest {
         assertThatThrownBy(() -> productService.getProductById(7L))
                 .isInstanceOf(ProductNotFoundException.class)
                 .hasMessage("Product with id 7 was not found");
-        verifyNoInteractions(productMapper);
     }
 
     @ParameterizedTest
@@ -82,22 +71,20 @@ class ProductServiceTest {
     }
 
     @Test
-    void mapsProductsInPage() {
+    void returnsDomainProductsInPage() {
         when(productRepository.findAll(0, 20)).thenReturn(List.of(product));
         when(productRepository.count()).thenReturn(1L);
-        when(productMapper.toResponse(product)).thenReturn(response);
 
-        assertThat(productService.getProducts(0, 20).content()).containsExactly(response);
+        assertThat(productService.getProducts(0, 20).content()).containsExactly(product);
     }
 
     @Test
     void createsProductUsingExistingCategory() {
-        var request = new CreateProductRequest("Cosmic tuna", new BigDecimal("12.50"), 1L);
+        var request = new ProductDraft("Cosmic tuna", new BigDecimal("12.50"), 1L);
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(productRepository.save(any(Product.class))).thenReturn(product);
-        when(productMapper.toResponse(product)).thenReturn(response);
 
-        assertThat(productService.createProduct(request)).isEqualTo(response);
+        assertThat(productService.createProduct(request)).isSameAs(product);
 
         var captured = ArgumentCaptor.forClass(Product.class);
         verify(productRepository).save(captured.capture());
@@ -109,41 +96,46 @@ class ProductServiceTest {
 
     @Test
     void rejectsCreationWithUnknownCategory() {
-        var request = new CreateProductRequest("Cosmic tuna", BigDecimal.ONE, 99L);
+        var request = new ProductDraft("Cosmic tuna", BigDecimal.ONE, 99L);
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> productService.createProduct(request))
                 .isInstanceOf(CategoryNotFoundException.class)
                 .hasMessage("Category with id 99 was not found");
-        verifyNoInteractions(productRepository, productMapper);
+        verifyNoInteractions(productRepository);
     }
 
     @Test
     void updatesProductAndCategory() {
         var newCategory = new Category(2L, "Toys");
-        var request = new UpdateProductRequest("Moon ball", new BigDecimal("4.25"), 2L);
-        var updatedResponse = new ProductResponse(7L, request.name(), request.price(),
-                new CategoryResponse(2L, "Toys"));
+        var request = new ProductDraft("Moon ball", new BigDecimal("4.25"), 2L);
         when(productRepository.findById(7L)).thenReturn(Optional.of(product));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(newCategory));
-        when(productRepository.save(product)).thenReturn(product);
-        when(productMapper.toResponse(product)).thenReturn(updatedResponse);
+        when(productRepository.save(any(Product.class))).thenAnswer(call -> {
+            assertThat(product.getName()).isEqualTo("Cosmic tuna");
+            assertThat(product.getPrice()).isEqualByComparingTo("12.50");
+            assertThat(product.getCategory()).isSameAs(category);
+            return call.getArgument(0);
+        });
 
-        assertThat(productService.updateProduct(7L, request)).isEqualTo(updatedResponse);
-        assertThat(product.getName()).isEqualTo(request.name());
-        assertThat(product.getPrice()).isEqualByComparingTo(request.price());
-        assertThat(product.getCategory()).isSameAs(newCategory);
-        verify(productRepository).save(product);
+        var result = productService.updateProduct(7L, request);
+
+        assertThat(result).isNotSameAs(product);
+        assertThat(result.getId()).isEqualTo(7L);
+        assertThat(result.getName()).isEqualTo(request.name());
+        assertThat(result.getPrice()).isEqualByComparingTo(request.price());
+        assertThat(result.getCategory()).isSameAs(newCategory);
+        verify(productRepository).save(result);
     }
 
     @Test
     void rejectsUpdateOfMissingProduct() {
         when(productRepository.findById(7L)).thenReturn(Optional.empty());
-        var request = new UpdateProductRequest("Moon ball", BigDecimal.ONE, 2L);
+        var request = new ProductDraft("Moon ball", BigDecimal.ONE, 2L);
 
         assertThatThrownBy(() -> productService.updateProduct(7L, request))
                 .isInstanceOf(ProductNotFoundException.class);
-        verifyNoInteractions(categoryRepository, productMapper);
+        verifyNoInteractions(categoryRepository);
         verify(productRepository, never()).save(any());
     }
 
@@ -151,7 +143,7 @@ class ProductServiceTest {
     void leavesProductUnchangedWhenUpdateCategoryIsUnknown() {
         when(productRepository.findById(7L)).thenReturn(Optional.of(product));
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
-        var request = new UpdateProductRequest("Moon ball", BigDecimal.ONE, 99L);
+        var request = new ProductDraft("Moon ball", BigDecimal.ONE, 99L);
 
         assertThatThrownBy(() -> productService.updateProduct(7L, request))
                 .isInstanceOf(CategoryNotFoundException.class);
@@ -159,7 +151,6 @@ class ProductServiceTest {
         assertThat(product.getPrice()).isEqualByComparingTo("12.50");
         assertThat(product.getCategory()).isSameAs(category);
         verify(productRepository, never()).save(any());
-        verifyNoInteractions(productMapper);
     }
 
     @Test
@@ -167,6 +158,6 @@ class ProductServiceTest {
         productService.deleteProduct(7L);
 
         verify(productRepository).deleteById(7L);
-        verifyNoInteractions(categoryRepository, productMapper);
+        verifyNoInteractions(categoryRepository);
     }
 }

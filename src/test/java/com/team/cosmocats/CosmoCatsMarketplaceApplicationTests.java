@@ -28,7 +28,7 @@ class CosmoCatsMarketplaceApplicationTests {
 
     @Test
     void completesProductLifecycleThroughTheApplication() throws Exception {
-        var created = mockMvc.perform(post("/api/products")
+        var created = mockMvc.perform(post("/api/v1/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Cosmic tuna\",\"price\":12.50,\"categoryId\":1}"))
                 .andExpect(status().isCreated())
@@ -36,7 +36,7 @@ class CosmoCatsMarketplaceApplicationTests {
                 .andExpect(jsonPath("$.category.name").value("Food"))
                 .andReturn().getResponse();
         JsonNode body = jsonMapper.readTree(created.getContentAsString());
-        var location = "/api/products/" + body.get("id").asLong();
+        var location = "/api/v1/products/" + body.get("id").asLong();
 
         mockMvc.perform(get(location))
                 .andExpect(status().isOk())
@@ -46,7 +46,7 @@ class CosmoCatsMarketplaceApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Moon ball"))
                 .andExpect(jsonPath("$.category.name").value("Toys"));
-        mockMvc.perform(get("/api/products").param("page", "0").param("size", "1"))
+        mockMvc.perform(get("/api/v1/products").param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(body.get("id").asLong()))
                 .andExpect(jsonPath("$.totalElements").value(1));
